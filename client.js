@@ -1,5 +1,7 @@
 const ICON = "https://cdn-icons-png.flaticon.com/512/724/724933.png";
 
+console.log("Power-Up Exportador TXT carregado.");
+
 function sanitizeFileName(name) {
   return name
     .replace(/[\\/:*?"<>|]/g, "-")
@@ -7,15 +9,32 @@ function sanitizeFileName(name) {
     .trim();
 }
 
-function formatBoardAsTxt(board, lists, cards) {
+function formatDate(value) {
+  if (!value) return "";
+
+  try {
+    return new Date(value).toLocaleString("pt-BR");
+  } catch (error) {
+    return value;
+  }
+}
+
+function groupCardsByList(cards) {
   const cardsByList = {};
 
-  for (const card of cards) {
+  cards.forEach((card) => {
     if (!cardsByList[card.idList]) {
       cardsByList[card.idList] = [];
     }
+
     cardsByList[card.idList].push(card);
-  }
+  });
+
+  return cardsByList;
+}
+
+function formatBoardAsTxt(board, lists, cards) {
+  const cardsByList = groupCardsByList(cards);
 
   let output = "";
 
@@ -24,7 +43,7 @@ function formatBoardAsTxt(board, lists, cards) {
   output += `EXPORTADO EM: ${new Date().toLocaleString("pt-BR")}\n`;
   output += "\n========================================\n\n";
 
-  for (const list of lists) {
+  lists.forEach((list) => {
     output += `COLUNA: ${list.name}\n`;
     output += "----------------------------------------\n";
 
@@ -32,40 +51,46 @@ function formatBoardAsTxt(board, lists, cards) {
 
     if (listCards.length === 0) {
       output += "(sem cards)\n\n";
-      continue;
+      return;
     }
 
-    for (const card of listCards) {
-      output += `- ${card.name}\n`;
+    listCards.forEach((card, index) => {
+      output += `${index + 1}. ${card.name}\n`;
 
       if (card.desc) {
-        output += `  Descrição: ${card.desc.replace(/\n/g, "\n  ")}\n`;
+        output += `   Descrição:\n`;
+        output += `   ${card.desc.replace(/\n/g, "\n   ")}\n`;
       }
 
       if (card.due) {
-        output += `  Vencimento: ${new Date(card.due).toLocaleString("pt-BR")}\n`;
+        output += `   Vencimento: ${formatDate(card.due)}\n`;
       }
 
       if (card.url) {
-        output += `  Link: ${card.url}\n`;
+        output += `   Link: ${card.url}\n`;
       }
 
       output += "\n";
-    }
+    });
 
     output += "\n";
-  }
+  });
 
   return output;
 }
 
 function downloadTxt(filename, content) {
-  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+  const blob = new Blob([content], {
+    type: "text/plain;charset=utf-8"
+  });
+
   const url = URL.createObjectURL(blob);
 
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
+  link.style.display = "none";
+
   document.body.appendChild(link);
   link.click();
 
@@ -77,32 +102,43 @@ window.TrelloPowerUp.initialize({
   "board-buttons": function (t) {
     return [
       {
+        text: "Exportar TXT",
         icon: {
           dark: ICON,
           light: ICON
         },
-        text: "Exportar TXT",
-        condition: "readOnly",
+        condition: "always",
         callback: async function (t) {
-          const board = await t.board("id", "name", "url");
-          const lists = await t.lists("id", "name");
-          const cards = await t.cards(
-            "id",
-            "name",
-            "desc",
-            "due",
-            "url",
-            "idList",
-            "pos"
-          );
+          try {
+            const board = await t.board("id", "name", "url");
 
-          lists.sort((a, b) => a.pos - b.pos);
-          cards.sort((a, b) => a.pos - b.pos);
+            const lists = await t.lists(
+              "id",
+              "name",
+              "pos"
+            );
 
-          const txt = formatBoardAsTxt(board, lists, cards);
-          const filename = `${sanitizeFileName(board.name)}.txt`;
+            const cards = await t.cards(
+              "id",
+              "name",
+              "desc",
+              "due",
+              "url",
+              "idList",
+              "pos"
+            );
 
-          downloadTxt(filename, txt);
+            lists.sort((a, b) => a.pos - b.pos);
+            cards.sort((a, b) => a.pos - b.pos);
+
+            const txt = formatBoardAsTxt(board, lists, cards);
+            const filename = `${sanitizeFileName(board.name)}.txt`;
+
+            downloadTxt(filename, txt);
+          } catch (error) {
+            console.error("Erro ao exportar TXT:", error);
+            alert("Erro ao exportar o board. Veja o console do navegador para detalhes.");
+          }
         }
       }
     ];
