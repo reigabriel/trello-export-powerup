@@ -1,7 +1,11 @@
 console.log("Exportador TXT: client.js carregado");
 
-const WHITE_ICON = "https://cdn.hyperdev.com/us-east-1%3A3d31b21c-01a0-4da2-8827-4bc6e88b7618%2Ficon-white.svg";
-const BLACK_ICON = "https://cdn.hyperdev.com/us-east-1%3A3d31b21c-01a0-4da2-8827-4bc6e88b7618%2Ficon-black.svg";
+// Ícones do Power-Up
+// Coloque suas imagens nesta pasta do GitHub Pages:
+// assets/icon-white.png
+// assets/icon-black.png
+const WHITE_ICON = new URL("./assets/icon-white.png", window.location.href).href;
+const BLACK_ICON = new URL("./assets/icon-black.png", window.location.href).href;
 
 function sanitizeFileName(name) {
   return String(name || "trello-board")
@@ -100,7 +104,6 @@ function downloadTxt(filename, content) {
 
   document.body.appendChild(link);
   link.click();
-
   document.body.removeChild(link);
 
   setTimeout(function () {
@@ -109,7 +112,7 @@ function downloadTxt(filename, content) {
 }
 
 window.TrelloPowerUp.initialize({
-  "board-buttons": function (t, opts) {
+  "board-buttons": function (t) {
     console.log("Exportador TXT: board-buttons chamado");
 
     return [
@@ -126,11 +129,10 @@ window.TrelloPowerUp.initialize({
           try {
             const board = await t.board("id", "name", "url");
 
-            console.log("Board carregado:", board);
-
-            const lists = await t.lists("id", "name");
-
-            console.log("Listas carregadas:", lists);
+            const lists = await t.lists(
+              "id",
+              "name"
+            );
 
             const cards = await t.cards(
               "id",
@@ -142,14 +144,16 @@ window.TrelloPowerUp.initialize({
               "pos"
             );
 
+            console.log("Board carregado:", board);
+            console.log("Listas carregadas:", lists);
             console.log("Cards carregados:", cards);
 
             const txt = formatBoardAsTxt(board, lists, cards);
             const filename = sanitizeFileName(board.name) + ".txt";
 
-            console.log("Arquivo TXT gerado:", filename);
-
             downloadTxt(filename, txt);
+
+            console.log("Arquivo TXT exportado:", filename);
           } catch (error) {
             console.error("Erro ao exportar TXT:", error);
 
